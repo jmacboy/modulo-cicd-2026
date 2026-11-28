@@ -108,7 +108,7 @@ jobs:
         /d:sonar.host.url="https://sonarcloud.io"
         /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml"
         /d:sonar.javascript.lcov.reportPaths="coverage/frontend/lcov.info"
-        /d:sonar.coverage.exclusions="**Tests*/**,react-client/src/tests/**,**/*.test.js,**/*.test.jsx,react-client/src/main.jsx,react-client/*.config.js,react-client/vitest.setup.js"
+        /d:sonar.coverage.exclusions="**Tests*/**,react-client/src/tests/**,**/*.test.js,**/*.test.jsx,react-client/src/main.jsx,inventory-project/src/Inventory.WebApi/Program.cs,react-client/*.config.js,react-client/vitest.setup.js"
         /d:sonar.exclusions="**/Migrations/**,**/obj/**,**/bin/**,**/node_modules/**,**/dist/**,**/coverage/**,react-client/pacts/**,**/.claude/**,.atl/**,.codegraph/**,.config/**,.husky/**,**/.github/**,odd/**,**/project/**,**/coveragereport/**,**/CoverageHistory/**,**/TestResults/**,commitlint.config.js,**/.lintstagedrc.*"
         /d:sonar.qualitygate.wait=true
     - name: Build

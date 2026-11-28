@@ -6,13 +6,17 @@ var builder = WebApplication.CreateBuilder(args);
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 // Add services to the container.
 
+// Comma-separated list so a single env var (Cors__AllowedOrigins) replaces the whole set.
+var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(name: MyAllowSpecificOrigins,
                                         policy =>
                                         {
                                             policy
-                                                        .WithOrigins("http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:5174", "http://127.0.0.1:5174")
+                                                        .WithOrigins(allowedOrigins)
                                                             .AllowAnyHeader()
                                                             .AllowAnyMethod();
                                         });

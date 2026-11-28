@@ -15,12 +15,53 @@ using System.Threading.Tasks;
 
 namespace Inventory.IntTests.Controllers
 {
-    public class ItemControllerTest : IClassFixture<ItemControllerWebApplicationFactory>
+    public class ItemControllerTest : IClassFixture<ItemControllerWebApplicationFactory>,
+        IClassFixture<CorsOverrideItemControllerWebApplicationFactory>
     {
         private readonly ItemControllerWebApplicationFactory _factory;
-        public ItemControllerTest(ItemControllerWebApplicationFactory factory)
+        private readonly CorsOverrideItemControllerWebApplicationFactory _corsOverrideFactory;
+        public ItemControllerTest(ItemControllerWebApplicationFactory factory,
+            CorsOverrideItemControllerWebApplicationFactory corsOverrideFactory)
         {
             _factory = factory;
+            _corsOverrideFactory = corsOverrideFactory;
+        }
+
+        [Theory]
+        [InlineData("http://203.0.113.10:5173")]
+        [InlineData("http://example.test")]
+        public async Task PreflightItem_WithConfiguredOrigin_AllowsOrigin(string origin)
+        {
+            //Arrange
+            var client = _corsOverrideFactory.CreateClient();
+            var request = new HttpRequestMessage(HttpMethod.Options, "/api/Item");
+            request.Headers.Add("Origin", origin);
+            request.Headers.Add("Access-Control-Request-Method", "POST");
+
+            //Act
+            var response = await client.SendAsync(request);
+
+            //Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.True(response.Headers.TryGetValues("Access-Control-Allow-Origin", out var allowedOrigins));
+            Assert.Equal(origin, Assert.Single(allowedOrigins));
+        }
+
+        [Fact]
+        public async Task PreflightItem_WithDefaultOriginWhenOverridden_DoesNotAllowOrigin()
+        {
+            //Arrange
+            var client = _corsOverrideFactory.CreateClient();
+            var request = new HttpRequestMessage(HttpMethod.Options, "/api/Item");
+            request.Headers.Add("Origin", "http://localhost:5173");
+            request.Headers.Add("Access-Control-Request-Method", "POST");
+
+            //Act
+            var response = await client.SendAsync(request);
+
+            //Assert
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
         }
 
         [Fact]
