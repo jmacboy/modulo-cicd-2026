@@ -3,6 +3,20 @@ using Inventory.WebApi.ExceptionHandling;
 using Inventory.WebApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The DSN is read from the SENTRY_DSN environment variable; without it the SDK stays disabled.
+// SENTRY_RELEASE is read the same way. SENTRY_ENVIRONMENT overrides the host environment, because
+// production runs as Development to apply migrations on startup.
+var sentryEnvironment = builder.Configuration["SENTRY_ENVIRONMENT"]
+    ?? builder.Environment.EnvironmentName;
+builder.WebHost.UseSentry(options =>
+{
+    options.Environment = sentryEnvironment;
+    options.TracesSampleRate = sentryEnvironment == Environments.Development ? 1.0 : 0.1;
+    options.EnableLogs = true;
+    options.SendDefaultPii = false;
+});
+
 var MyAllowSpecificOrigins = "_myAllowSpecificOrigins";
 // Add services to the container.
 

@@ -10,6 +10,10 @@ COPY . .
 # Vite inlines VITE_* variables at build time, so the API URL is a build argument.
 ARG VITE_API_URL=http://localhost:5094
 ENV VITE_API_URL=$VITE_API_URL
+ARG VITE_SENTRY_DSN=
+ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+ARG VITE_SENTRY_RELEASE=
+ENV VITE_SENTRY_RELEASE=$VITE_SENTRY_RELEASE
 RUN yarn build
 
 # Unprivileged nginx runs as a non-root user and listens on 8080 (Sonar docker:S6471).
