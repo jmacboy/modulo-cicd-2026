@@ -1,0 +1,48 @@
+# Production stack: runs the images CI pushed to Harbor; nothing is built on the server.
+# Usage: IMAGE_TAG=<short sha> docker compose -f prod-compose.yml up -d
+# Values come from .env on the server (HARBOR_URL, HARBOR_PROJECT, CLIENT_ORIGIN, POSTGRES_*).
+# IMAGE_TAG is passed by the deploy workflow.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # No published port: only the api container reaches the database.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # $$ defers expansion to the container shell, which has these variables set.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    image: ${HARBOR_URL:?set HARBOR_URL in .env}/${HARBOR_PROJECT:?set HARBOR_PROJECT in .env}/inventory-api:${IMAGE_TAG:?set IMAGE_TAG}
+    environment:
+      # Development applies EF migrations on startup (and enables Swagger).
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__InventoryDatabase: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      # Comma-separated browser origins allowed to call the API (where the client is served from).
+      Cors__AllowedOrigins: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env}
+    ports:
+      - "5094:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  client:
+    image: ${HARBOR_URL:?set HARBOR_URL in .env}/${HARBOR_PROJECT:?set HARBOR_PROJECT in .env}/inventory-client:${IMAGE_TAG:?set IMAGE_TAG}
+    ports:
+      # 5173 matches the origin allowed by the API CORS policy.
+      - "5173:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
