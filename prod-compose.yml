@@ -1,8 +1,38 @@
 # Production stack: runs the images CI pushed to Harbor; nothing is built on the server.
 # Usage: IMAGE_TAG=<short sha> docker compose -f prod-compose.yml up -d
-# Values come from .env on the server (HARBOR_URL, HARBOR_PROJECT, CLIENT_ORIGIN, POSTGRES_*).
-# IMAGE_TAG is passed by the deploy workflow.
+# Values come from .env on the server (HARBOR_URL, HARBOR_PROJECT, BASE_DOMAIN, ACME_EMAIL,
+# POSTGRES_*). IMAGE_TAG is passed by the deploy workflow.
+#
+# Traefik is the only service with published ports (80/443). It routes by host name and gets
+# Let's Encrypt certificates automatically (HTTP-01 challenge on port 80):
+#   client -> https://app.${BASE_DOMAIN}
+#   api    -> https://api.${BASE_DOMAIN}
+# BASE_DOMAIN is an sslip.io domain for now, e.g. 203-0-113-10.sslip.io (server public IP).
+# The PROD_API_URL repository variable must be https://api.${BASE_DOMAIN}.
 services:
+  traefik:
+    image: traefik:v3.3
+    command:
+      - --providers.docker=true
+      # Only containers with traefik.enable=true are exposed.
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=letsencrypt
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?set ACME_EMAIL in .env}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Persists issued certificates across restarts (avoids Let's Encrypt rate limits).
+      - letsencrypt:/letsencrypt
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -26,10 +56,13 @@ services:
       # Development applies EF migrations on startup (and enables Swagger).
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__InventoryDatabase: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
-      # Comma-separated browser origins allowed to call the API (where the client is served from).
-      Cors__AllowedOrigins: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env}
-    ports:
-      - "5094:8080"
+      # Browser origin allowed to call the API: where Traefik serves the client.
+      Cors__AllowedOrigins: https://app.${BASE_DOMAIN:?set BASE_DOMAIN in .env}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=Host(`api.${BASE_DOMAIN}`)
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.services.api.loadbalancer.server.port=8080
     depends_on:
       postgres:
         condition: service_healthy
@@ -37,12 +70,15 @@ services:
 
   client:
     image: ${HARBOR_URL:?set HARBOR_URL in .env}/${HARBOR_PROJECT:?set HARBOR_PROJECT in .env}/inventory-client:${IMAGE_TAG:?set IMAGE_TAG}
-    ports:
-      # 5173 matches the origin allowed by the API CORS policy.
-      - "5173:8080"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.client.rule=Host(`app.${BASE_DOMAIN:?set BASE_DOMAIN in .env}`)
+      - traefik.http.routers.client.entrypoints=websecure
+      - traefik.http.services.client.loadbalancer.server.port=8080
     depends_on:
       - api
     restart: unless-stopped
 
 volumes:
   postgres_data:
+  letsencrypt:
