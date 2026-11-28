@@ -24,6 +24,8 @@ services:
       # Development enables Swagger and applies EF migrations on startup.
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__InventoryDatabase: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Include Error Detail=true"
+      # Sentry is disabled when empty.
+      SENTRY_DSN: ${SENTRY_DSN:-}
     ports:
       - "5094:8080"
     depends_on:
@@ -36,6 +38,7 @@ services:
       args:
         # The browser calls the API from the host, so this is the host-published port.
         VITE_API_URL: http://localhost:5094
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     ports:
       # 5173 matches the origin allowed by the API CORS policy.
       - "5173:8080"

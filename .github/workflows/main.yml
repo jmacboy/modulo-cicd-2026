@@ -38,6 +38,8 @@ jobs:
       - name: Build images
         env:
           VITE_API_URL: ${{ vars.PROD_API_URL }}
+          # Optional: the client Sentry DSN is public (it ships in the bundle); empty disables it.
+          VITE_SENTRY_DSN: ${{ vars.PROD_SENTRY_DSN_CLIENT }}
         run: |
           : "${VITE_API_URL:?set the PROD_API_URL repository variable}"
           API_IMAGE="$HARBOR_URL/$HARBOR_PROJECT/inventory-api"
@@ -45,6 +47,8 @@ jobs:
           docker build -t "$API_IMAGE:latest" -t "$API_IMAGE:${GITHUB_SHA::7}" ./inventory-project
           docker build \
             --build-arg VITE_API_URL="$VITE_API_URL" \
+            --build-arg VITE_SENTRY_DSN="$VITE_SENTRY_DSN" \
+            --build-arg VITE_SENTRY_RELEASE="${GITHUB_SHA::7}" \
             -t "$CLIENT_IMAGE:latest" -t "$CLIENT_IMAGE:${GITHUB_SHA::7}" \
             ./react-client
 
