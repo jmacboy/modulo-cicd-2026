@@ -11,7 +11,8 @@
 # The PROD_API_URL repository variable must be https://api.${BASE_DOMAIN}.
 services:
   traefik:
-    image: traefik:v3.3
+    # v3.6+ negotiates the Docker API version; older releases fail against Docker Engine 29+.
+    image: traefik:v3.6
     command:
       - --providers.docker=true
       # Only containers with traefik.enable=true are exposed.
